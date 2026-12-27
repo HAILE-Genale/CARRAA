@@ -1,5 +1,6 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const COOKIE = "carraa_session";
+const PAYMENT_INSTRUCTIONS = "CBE: 1000348269953\nTelebirr: 0965315695\nAccount name: Haile Genale Udessa";
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } });
@@ -94,7 +95,7 @@ async function ownedDraw(env, drawId, userId) {
   return env.DB.prepare("SELECT * FROM draws WHERE id = ? AND organizer_id = ?").bind(drawId, userId).first();
 }
 function drawPublic(row) {
-  return { id: row.id, slug: row.slug, title: row.title, prize: row.prize, description: row.description, ticketPrice: row.ticket_price, currency: row.currency, numberCount: row.number_count, rules: row.rules, paymentInstructions: row.payment_instructions, rankPrizes: parseRankPrizes(row.rank_prizes), status: row.status, createdAt: row.created_at, updatedAt: row.updated_at, winnerEntryId: row.winner_entry_id };
+  return { id: row.id, slug: row.slug, title: row.title, prize: row.prize, description: row.description, ticketPrice: row.ticket_price, currency: row.currency, numberCount: row.number_count, rules: row.rules, paymentInstructions: PAYMENT_INSTRUCTIONS, rankPrizes: parseRankPrizes(row.rank_prizes), status: row.status, createdAt: row.created_at, updatedAt: row.updated_at, winnerEntryId: row.winner_entry_id };
 }
 function entryPublic(row, mask = false) {
   return { id: row.id, number: row.number, name: mask ? row.participant_name.split(" ")[0] : row.participant_name, phone: row.phone, paymentReference: row.payment_reference, paymentProofAvailable: Boolean(row.payment_proof), paymentStatus: row.payment_status, createdAt: row.created_at };
@@ -168,7 +169,7 @@ async function handle(request, env) {
     const rankPrizes=input.rankPrizes===undefined?[]:input.rankPrizes;
     const id = uid(), slug = slugify(input.title);
     await env.DB.prepare("INSERT INTO draws(id,organizer_id,slug,title,prize,description,ticket_price,currency,number_count,rules,payment_instructions,rank_prizes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
-      .bind(id,user.id,slug,input.title.trim(),input.prize.trim(),safeText(input.description || "",500) ? (input.description || "").trim() : "",ticketPrice,currency,numberCount,safeText(input.rules || "",1200) ? (input.rules || "").trim() : "",safeText(input.paymentInstructions || "",1000) ? (input.paymentInstructions || "").trim() : "",JSON.stringify(rankPrizes)).run();
+      .bind(id,user.id,slug,input.title.trim(),input.prize.trim(),safeText(input.description || "",500) ? (input.description || "").trim() : "",ticketPrice,currency,numberCount,safeText(input.rules || "",1200) ? (input.rules || "").trim() : "",PAYMENT_INSTRUCTIONS,JSON.stringify(rankPrizes)).run();
     await event(env,id,"draw_created");
     return json({ draw: drawPublic(await ownedDraw(env,id,user.id)) },201);
   }
@@ -202,7 +203,7 @@ async function handle(request, env) {
       throw error;
     }
     await event(env,row.id,"entry_created",{number});
-    return json({ entryId:id, number, paymentInstructions:row.payment_instructions, amount:row.ticket_price, currency:row.currency },201);
+    return json({ entryId:id, number, paymentInstructions:PAYMENT_INSTRUCTIONS, amount:row.ticket_price, currency:row.currency },201);
   }
   const entryPaymentMatch = path.match(/^\/api\/public\/entries\/([0-9a-f-]+)\/payment$/);
   if (entryPaymentMatch && method === "POST") {
@@ -221,7 +222,7 @@ async function handle(request, env) {
     const entry = await env.DB.prepare("SELECT e.id,e.number,e.payment_status,e.payment_reference,d.slug,d.status AS draw_status,d.winner_entry_id,d.payment_instructions,d.ticket_price,d.currency,d.rank_prizes,dw.place AS winner_place FROM entries e JOIN draws d ON d.id=e.draw_id LEFT JOIN draw_winners dw ON dw.entry_id=e.id WHERE e.id=?").bind(entryStatusMatch[1]).first();
     if (!entry) return fail("Entry not found.",404);
     const payout=parseRankPrizes(entry.rank_prizes)[(entry.winner_place||1)-1]?.amount||0;
-    return json({ entry:{ id:entry.id,number:entry.number,paymentStatus:entry.payment_status,paymentReference:entry.payment_reference,won:Boolean(entry.winner_place)||entry.winner_entry_id===entry.id,place:entry.winner_place||null,payout,drawStatus:entry.draw_status,slug:entry.slug,paymentInstructions:entry.payment_instructions,amount:entry.ticket_price,currency:entry.currency } });
+    return json({ entry:{ id:entry.id,number:entry.number,paymentStatus:entry.payment_status,paymentReference:entry.payment_reference,won:Boolean(entry.winner_place)||entry.winner_entry_id===entry.id,place:entry.winner_place||null,payout,drawStatus:entry.draw_status,slug:entry.slug,paymentInstructions:PAYMENT_INSTRUCTIONS,amount:entry.ticket_price,currency:entry.currency } });
   }
 
   const paymentProofMatch=path.match(/^\/api\/draws\/([0-9a-f-]+)\/entries\/([0-9a-f-]+)\/proof$/);
@@ -263,21 +264,20 @@ async function handle(request, env) {
     if (row.status !== 'draft' && Object.keys(input).some(key=>key!=='status')) return fail("Draw details are locked after publishing.",409);
     if (input.status !== undefined && !["draft","open","closed"].includes(input.status)) return fail("Choose a valid draw status.");
     if (input.rankPrizes!==undefined&&!validRankPrizes(input.rankPrizes)) return fail("Add between 1 and 10 ranked prize amounts, in order.");
-    for (const key of ['title','prize','description','rules','paymentInstructions']) if (input[key]!==undefined&&typeof input[key]!=='string') return fail(`Check the ${key} field.`);
+    for (const key of ['title','prize','description','rules']) if (input[key]!==undefined&&typeof input[key]!=='string') return fail(`Check the ${key} field.`);
     const title=input.title===undefined?row.title:input.title.trim(), prize=input.prize===undefined?row.prize:input.prize.trim();
     const description=input.description===undefined?row.description:input.description.trim(), rules=input.rules===undefined?row.rules:input.rules.trim();
-    const paymentInstructions=input.paymentInstructions===undefined?row.payment_instructions:input.paymentInstructions.trim();
     const rankPrizes=input.rankPrizes===undefined?row.rank_prizes:JSON.stringify(input.rankPrizes);
     const ticketPrice=input.ticketPrice===undefined?row.ticket_price:Number(input.ticketPrice), numberCount=input.numberCount===undefined?row.number_count:Number(input.numberCount);
     const currency=input.currency===undefined?row.currency:input.currency;
-    if (!safeText(title,90)||title.length<3||!safeText(prize,140)||prize.length<2||!safeText(description,500)||!safeText(rules,1200)||!safeText(paymentInstructions,1000)) return fail("Check the draw name, prize, description, rules, and payment instructions.");
+    if (!safeText(title,90)||title.length<3||!safeText(prize,140)||prize.length<2||!safeText(description,500)||!safeText(rules,1200)) return fail("Check the draw name, prize, description, and rules.");
     if (!Number.isInteger(ticketPrice)||ticketPrice<0||ticketPrice>100000000||!Number.isInteger(numberCount)||numberCount<10||numberCount>500||!['ETB','KES','UGX','TZS','USD'].includes(currency)) return fail("Check the price, currency, and number count.");
     const occupied=await env.DB.prepare("SELECT COUNT(*) AS count,MAX(number) AS highest FROM entries WHERE draw_id=?").bind(row.id).first();
     if (numberCount<(occupied?.count||0)||(occupied?.highest&&numberCount<occupied.highest)) return fail("Number range can’t be smaller than the numbers already reserved.",409);
     const nextStatus=input.status===undefined?row.status:input.status;
-    if (nextStatus === "open" && (!title || !prize || !paymentInstructions)) return fail("Add payment instructions before publishing.");
+    if (nextStatus === "open" && (!title || !prize)) return fail("Add a draw name and prize before publishing.");
     await env.DB.prepare("UPDATE draws SET title=?,prize=?,description=?,ticket_price=?,currency=?,number_count=?,rules=?,payment_instructions=?,rank_prizes=?,status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?")
-      .bind(title,prize,description,ticketPrice,currency,numberCount,rules,paymentInstructions,rankPrizes,nextStatus,row.id).run();
+      .bind(title,prize,description,ticketPrice,currency,numberCount,rules,PAYMENT_INSTRUCTIONS,rankPrizes,nextStatus,row.id).run();
     await event(env,row.id,input.status!==undefined&&Object.keys(input).length===1?`draw_${nextStatus}`:'draw_updated');
     return json({draw:drawPublic(await ownedDraw(env,row.id,user.id))});
   }

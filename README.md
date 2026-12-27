@@ -10,7 +10,7 @@
 
 ### Organizer
 
-- Create a draw with a prize description, entry price, number range, rules, and payment instructions.
+- Create a draw with a prize description, entry price, number range, and custom rules. CARRAA displays the standard CBE and Telebirr payment details automatically.
 - Set a payout ladder with **1 to 10 places**. Add or remove rows to choose the number of winners and assign an amount to each rank.
 - See the projected full draw pool, total listed payouts, and amount left unassigned.
 - Publish a participant link, review payment screenshots, and confirm or reject each entry.
@@ -20,10 +20,18 @@
 ### Participant and live draw
 
 - Open a shared draw link, review its payout ladder and rules, and reserve one available number.
-- Follow payment instructions and upload a payment screenshot. The organizer reviews it in CARRAA.
+- Use the CBE or Telebirr account shown on the home page and draw page, then upload a payment screenshot. Payment must be confirmed before participation. The organizer reviews it in CARRAA.
 - Watch the shared wheel stop once for each configured rank. Each winner sees their place and assigned amount.
 
 CARRAA records the configured awards; organizers arrange the actual money transfers. CARRAA does not process payments.
+
+## Standard payment accounts
+
+- CBE: `1000348269953`
+- Telebirr: `0965315695`
+- Account name: **Haile Genale Udessa**
+
+Participants must pay and have their payment confirmed to participate. They can watch the wheel spin live in CARRAA and follow the result in real time.
 
 ## Example payout ladder
 
