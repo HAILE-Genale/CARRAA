@@ -1,0 +1,19 @@
+{
+  "name": "carraa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pick. Spin. Win. Community prize draws.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 migrations apply carraa --local",
+    "db:remote": "wrangler d1 migrations apply carraa --remote",
+    "test:smoke": "node scripts/smoke-local.mjs",
+    "test:visual": "node scripts/visual-qa.mjs",
+    "verify:live": "node scripts/verify-live.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "wrangler": "^4.20.0"
+  }
+}
