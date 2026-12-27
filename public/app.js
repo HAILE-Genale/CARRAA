@@ -71,7 +71,7 @@ function openDrawsPage() {
     }
     if(!draws.length){host.innerHTML=`<div class="empty-state"><h3>The wheel is ready</h3><p>No public draws yet. The organizer can create a draw and share its link here.</p><a class="btn btn-secondary btn-small" href="/organizer">Open organizer</a></div>`;return;}
     host.innerHTML=`<div class="draw-list">${draws.map(d=>{const open=d.status==='open',full=open&&Number(d.heldCount)>=Number(d.numberCount),done=d.status==='completed',href=open?`/draw/${encodeURIComponent(d.slug)}`:`/live/${encodeURIComponent(d.slug)}`,label=done?'Winners revealed':full?'Fully reserved':open?'Choose a number':'Draw room';return `<a class="draw-row" href="${href}"><div><div class="draw-name">${esc(d.title)}</div><div class="draw-prize">${esc(d.prize)}</div></div><div class="draw-price">${cash(d.ticketPrice,d.currency)} <span style="color:var(--quiet);font-size:9px">/ number</span></div>${drawProgress(d,d.heldCount)}<span class="draw-status">${label} ↗</span></a>`}).join('')}</div>`;
-  }).catch(error=>{document.querySelector('#public-draw-list').innerHTML=`<div class="empty-state"><h3>Draws aren’t available right now</h3><p>${esc(error.message)} Try refreshing in a moment.</p><button class="btn btn-secondary btn-small" data-action="refresh-home">Refresh</button></div>`;});
+  }).catch(error=>{const offline=!navigator.onLine;document.querySelector('#public-draw-list').innerHTML=`<div class="empty-state"><h3>${offline?'You are offline':'Draws are not available right now'}</h3><p>${offline?'Reconnect to load live draws and participant updates.':esc(error.message)+' Try refreshing in a moment.'}</p><button class="btn btn-secondary btn-small" data-action="refresh-home">Refresh</button></div>`;});
 }
 function participantDraw(draw) {
   state.draw=draw; state.selected.clear();
@@ -238,7 +238,7 @@ async function livePage(slug){
   }
   if(!isDone){let last=draw.status;state.publicRefresh=setInterval(async()=>{try{const fresh=await api(`/public/draws/${encodeURIComponent(slug)}`);if(fresh.draw.status==='completed'&&last!=='completed'){clearInterval(state.publicRefresh);go(`/live/${encodeURIComponent(slug)}?spin=${encodeURIComponent(fresh.draw.winnerEntryId||'')}`)}last=fresh.draw.status}catch{}},2600);}
 }
-function errorPage(message='This page isn’t available.') { layout(`<main class="error-page"><span class="eyebrow">CARRAA</span><h1>We can’t find that</h1><p>${esc(message)}</p><a class="btn btn-primary" href="/">Back to CARRAA</a></main>`); }
+function errorPage(message='This page is not available.') { const offline=!navigator.onLine; layout(`<main class="error-page"><span class="eyebrow">CARRAA</span><h1>${offline?'You are offline':'We cannot find that'}</h1><p>${offline?'Reconnect to open live draws and participant pages.':esc(message)}</p><a class="btn btn-primary" href="/">Back to CARRAA</a></main>`); }
 async function render(){clearInterval(state.publicRefresh);state.publicRefresh=null;const path=location.pathname;try{
   if(path==='/'){openDrawsPage();return;}
   if(path==='/organizer'||path==='/organizer/'||path==='/organizer/draws'||path==='/organizer/payments'||path==='/organizer/history'){await organizerPage();return;}
@@ -250,4 +250,5 @@ async function render(){clearInterval(state.publicRefresh);state.publicRefresh=n
 function go(path){history.pushState({},'',path);toastRegion.innerHTML='';render();window.scrollTo(0,0);}
 document.addEventListener('click',event=>{const target=event.target.closest('[data-action]');if(!target)return;const action=target.dataset.action;if(action==='refresh-home')openDrawsPage();if(action==='logout')post('/auth/logout').then(()=>go('/organizer'));if(action==='toggle-sound'){state.sound=!state.sound;target.setAttribute('aria-pressed',String(state.sound));target.textContent=state.sound?'Sound on':'Sound off';}if(action==='toggle-fullscreen'){const stage=document.querySelector('#live-stage');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else stage?.requestFullscreen?.().catch(()=>toast('Full screen is not available here.','error'));}});
 window.addEventListener('popstate',render);
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(()=>{}),{once:true});
 render();

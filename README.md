@@ -88,6 +88,12 @@ npm run dev
 
 Open <http://127.0.0.1:8787>. The first organizer account is created from `/organizer` with the local setup code. Organizer passwords must have at least four characters; choose a longer password for real use.
 
+## Install CARRAA
+
+CARRAA is an installable progressive web app. On Android or desktop, open the app in Chrome or Edge and choose **Install app** from the browser menu. On iPhone or iPad, open it in Safari, tap **Share**, then **Add to Home Screen**.
+
+The app shell and static interface are cached for an offline launch. Live draw data, sign-in, number reservations, payment proof uploads, and synchronized spins need an internet connection.
+
 ## Checks
 
 Keep the local Worker running. The smoke check creates a temporary draw, tests simultaneous number reservations, submits and reviews screenshot proofs, checks configured ranked awards, spins, and removes its test draws.
